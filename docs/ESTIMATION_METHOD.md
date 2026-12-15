@@ -50,7 +50,7 @@ The percentage is therefore the result of comparing **two modeled scenarios**, n
 1. Token counts are approximated rather than read from NVIDIA API usage metadata.
 2. Original and rewritten output lengths are heuristic projections, sometimes much larger or smaller than real outputs.
 3. The energy coefficients are not calibrated to specific GPU hardware, batching, load, or data-center efficiency.
-4. The optimized comparison does not fully account for optimizer model calls, retries, or fallback overhead. In fact, a pre-flight rewrite may consume inference resources before any final-answer call.
+4. Scenario comparisons are still projections. The receipt separately reports attempted optimizer and answer calls (including retries) for the current request, not the full cost across multiple requests. A preflight rewrite can consume inference resources before the final answer.
 5. The application does not verify that an optimized answer has equivalent quality, completeness, or user utility to the original request.
 6. Carbon and water equivalents add further assumptions and should not be interpreted as precise emissions accounting.
 
@@ -58,7 +58,7 @@ The percentage is therefore the result of comparing **two modeled scenarios**, n
 
 - Select and publish a fixed benchmark set of broad, bounded, and already-efficient prompts.
 - Capture actual input/output token usage from responses if the endpoint supplies it.
-- Record each optimizer and final-answer call, including retries, to compare total workflow cost.
+- Combine observed call attempts across preflight and answer requests to compare total workflow cost.
 - Compare answer quality and task success against the original requests.
 - Present assumptions and ranges rather than a single universal savings percentage.
 - Avoid asserting actual energy reduction unless validated with appropriate hardware-level energy measurement.

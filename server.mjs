@@ -48,11 +48,12 @@ async function readMemory() {
       preferredStyle: "concise educational answers",
       commonPattern: "broad prompts without clear target length",
       goal: "reduce unnecessary output tokens by 50%",
-      recentPrompts: [],
     };
   }
 
-  return JSON.parse(await readFile(memoryFile, "utf8"));
+  const memory = JSON.parse(await readFile(memoryFile, "utf8")); 
+  delete memory.recentPrompts;
+  return memory;
 }
 
 async function saveMemory(memory) {
@@ -237,13 +238,14 @@ function buildOptimizerMessages(prompt, analysis, memory, priorRewrite = "") {
   ];
 }
 
-async function callNemotronOptimizer(prompt, analysis, memory) {
+async function callNemotronOptimizer(prompt, analysis, memory, attempts) {
   requireNvidiaKey();
 
   let priorRewrite = "";
   let lastError = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
+      attempts.optimizer += 1;
       const response = await fetch(nvidiaUrl, {
         method: "POST",
         headers: {
@@ -278,9 +280,9 @@ async function callNemotronOptimizer(prompt, analysis, memory) {
   throw new Error(`Nemotron optimizer failed after retry: ${lastError.message}`);
 }
 
-async function optimizePrompt(prompt, analysis, memory) {
+async function optimizePrompt(prompt, analysis, memory, attempts) {
   try {
-    const optimized = await callNemotronOptimizer(prompt, analysis, memory);
+    const optimized = await callNemotronOptimizer(prompt, analysis, memory, attempts);
     return {
       prompt: optimized,
       source: "nemotron_optimizer",
@@ -501,8 +503,9 @@ function buildSavings(impact, optimizedImpact) {
   };
 }
 
-async function callNemotron(prompt, memory) {
+async function callNemotron(prompt, memory, attempts) {
   requireNvidiaKey();
+  attempts.answer += 1;
 
   const response = await fetch(nvidiaUrl, {
     method: "POST",
@@ -554,7 +557,8 @@ async function handleChat(req, res) {
     const memory = await readMemory();
     const analysis = analyzePrompt(prompt);
     const inputTokens = countTokens(prompt);
-    const optimization = await optimizePrompt(prompt, analysis, memory);
+    const attempts = { optimizer: 0, answer: 0 };
+    const optimization = await optimizePrompt(prompt, analysis, memory, attempts);
     const optimizedPrompt = optimization.prompt;
     const optimizedSource = optimization.source;
     const usedNemotronOptimizer = optimization.usedNemotronOptimizer;
@@ -582,16 +586,7 @@ async function handleChat(req, res) {
       memory.totalPrompts += 1;
       memory.totalEstimatedWh += 0;
       memory.commonPattern = "broad prompts without clear target length";
-      memory.recentPrompts = [
-        {
-          prompt,
-          tokens: inputTokens + projectedOutputTokens,
-          likelyWh: impact.likelyWh,
-          mode: "preflight_projection",
-          at: new Date().toISOString(),
-        },
-        ...memory.recentPrompts,
-      ].slice(0, 8);
+
       await saveMemory(memory);
 
       return json(res, 200, {
@@ -630,7 +625,8 @@ async function handleChat(req, res) {
           projected: true,
           inputTokens,
           outputTokens: projectedOutputTokens,
-          modelCalls: 1,
+          modelCalls: attempts.optimizer,
+          modelCallAttempts: attempts,
           toolCalls: toolCallCount,
           impact,
           optimizedImpact,
@@ -643,7 +639,7 @@ async function handleChat(req, res) {
       });
     }
 
-    const answer = await callNemotron(prompt, memory);
+    const answer = await callNemotron(prompt, memory, attempts);
     const usedNemotron = true;
 
     const outputTokens = countTokens(answer);
@@ -651,7 +647,7 @@ async function handleChat(req, res) {
     const impact = estimateImpact({
       inputTokens,
       outputTokens,
-      modelCalls: 2,
+      modelCalls: attempts.optimizer + attempts.answer,
       toolCalls: toolCallCount,
     });
 
@@ -659,15 +655,7 @@ async function handleChat(req, res) {
     memory.totalPrompts += 1;
     memory.totalEstimatedWh += impact.likelyWh;
     memory.commonPattern = analysis.likelyWaste ? "broad prompts without clear target length" : memory.commonPattern;
-    memory.recentPrompts = [
-      {
-        prompt,
-        tokens: inputTokens + outputTokens,
-        likelyWh: impact.likelyWh,
-        at: new Date().toISOString(),
-      },
-      ...memory.recentPrompts,
-    ].slice(0, 8);
+
     await saveMemory(memory);
 
     json(res, 200, {
@@ -692,7 +680,8 @@ async function handleChat(req, res) {
       receipt: {
         inputTokens,
         outputTokens,
-        modelCalls: 2,
+        modelCalls: attempts.optimizer + attempts.answer,
+        modelCallAttempts: attempts,
         toolCalls: toolCallCount,
         impact,
         optimizedImpact,
