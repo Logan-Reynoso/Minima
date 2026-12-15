@@ -27,7 +27,11 @@ globalThis.fetch = async (_, options) => {
 await import("../server.mjs");
 
 async function request(prompt, approved = false) {
-  const req = Readable.from([Buffer.from(JSON.stringify({prompt, approved}))]);
+  return requestBody(JSON.stringify({prompt, approved}));
+}
+
+async function requestBody(body) {
+  const req = Readable.from([Buffer.from(body)]);
   Object.assign(req, {method:"POST", url:"/api/chat"});
   const response = {};
   calls = 0;
@@ -64,3 +68,16 @@ assert.equal(fallback.body.answerGenerated, false);
 assert.ok(!persisted.includes(broad));
 failures = 2;
 receipt(await request(broad, true), 2, 1);
+
+for (const [body, status] of [
+  ["{", 400],
+  ["null", 400],
+  [JSON.stringify({prompt: 42}), 400],
+  [JSON.stringify({prompt: broad, approved: "false"}), 400],
+  [JSON.stringify({prompt: "x".repeat(8001)}), 413],
+  [JSON.stringify({prompt: "x".repeat(32769)}), 413],
+]) {
+  const result = await requestBody(body);
+  assert.equal(result.status, status);
+  assert.equal(calls, 0);
+}

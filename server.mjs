@@ -34,11 +34,29 @@ function json(res, status, body) {
   res.end(payload);
 }
 
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function readBody(req) {
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
-  const raw = Buffer.concat(chunks).toString("utf8");
-  return raw ? JSON.parse(raw) : {};
+  let length = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    length += chunk.length;
+    if (length > 32 * 1024) {
+      req.resume();
+      throw new RequestError(413, "Request body is too large.");
+    }
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new RequestError(400, "Expected a JSON request body.");
+  }
 }
 
 async function readMemory() {
@@ -252,6 +270,7 @@ async function callNemotronOptimizer(prompt, analysis, memory, attempts) {
       attempts.optimizer += 1;
       const response = await fetch(nvidiaUrl, {
         method: "POST",
+        signal: AbortSignal.timeout(15000),
         headers: {
           "content-type": "application/json",
           authorization: `Bearer ${nvidiaKey}`,
@@ -509,6 +528,7 @@ async function callNemotron(prompt, memory, attempts) {
 
   const response = await fetch(nvidiaUrl, {
     method: "POST",
+    signal: AbortSignal.timeout(15000),
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${nvidiaKey}`,
@@ -549,8 +569,12 @@ async function callNemotron(prompt, memory, attempts) {
 async function handleChat(req, res) {
   try {
     const body = await readBody(req);
-    const prompt = String(body.prompt || "").trim();
-    const approved = Boolean(body.approved);
+    if (!body || typeof body.prompt !== "string" || (body.approved !== undefined && typeof body.approved !== "boolean")) {
+      throw new RequestError(400, "Expected a prompt string and an optional approved boolean.");
+    }
+    const prompt = body.prompt.trim();
+    if (prompt.length > 8000) throw new RequestError(413, "Prompt is too long.");
+    const approved = body.approved === true;
     if (!prompt) return json(res, 400, { error: "Prompt is required." });
     requireNvidiaKey();
 
@@ -696,16 +720,18 @@ async function handleChat(req, res) {
       memory,
     });
   } catch (error) {
-    json(res, 500, { error: error.message });
+    if (error instanceof RequestError) return json(res, error.status, { error: error.message });
+    if (!demo && !nvidiaKey) return json(res, 503, { error: "NVIDIA_API_KEY is not configured." });
+    json(res, 500, { error: "Minima could not complete this request." });
   }
 }
 
 async function serveStatic(req, res) {
-  const url = new URL(req.url, `http://${req.headers.host}`);
+  const url = new URL(req.url, "http://localhost");
   const requested = url.pathname === "/" ? "/index.html" : url.pathname;
   const filePath = path.normalize(path.join(publicDir, requested));
 
-  if (!filePath.startsWith(publicDir)) {
+  if (!filePath.startsWith(publicDir + path.sep)) {
     res.writeHead(403);
     res.end("Forbidden");
     return;
