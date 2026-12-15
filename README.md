@@ -4,7 +4,9 @@ I built Minima at the NVIDIA × ASUS NemoClaw Hackathon at UC Santa Cruz. It tak
 
 The dashboard shows projected token and energy impact, not measured savings. The optimizer can make a model call before you approve the final answer. The receipt counts actual attempts for that request, including retries.
 
-[Hackathon demo](https://devpost.com/software/minima-j61cws) · [How the estimates work](docs/ESTIMATION_METHOD.md)
+[Original hackathon submission (Devpost)](https://devpost.com/software/minima-j61cws) · [How the estimates work](docs/ESTIMATION_METHOD.md)
+
+The original submission presents the hackathon snapshot and an early projected scenario. It does not establish measured savings or current hosting.
 
 ## Try the offline walkthrough
 
@@ -23,4 +25,4 @@ cp .env.example .env
 node --env-file=.env server.mjs
 ```
 
-Open http://localhost:3000. Tests mock NVIDIA and disk writes, so they don't need an API key or make network requests. Minima stores aggregate usage locally, not raw prompt history. Keep this prototype local; it doesn't have authentication or request quotas for a public deployment.
+Open http://localhost:3000. [GitHub Actions](https://github.com/Logan-Reynoso/Minima/actions) runs the same keyless tests, with mocked NVIDIA requests and a loopback-only demo check. Minima stores aggregate usage locally, not raw prompt history. Keep this prototype local; it doesn't have authentication or request quotas for a public deployment.
