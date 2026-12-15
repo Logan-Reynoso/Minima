@@ -268,12 +268,12 @@ function renderComparison(receipt) {
   const originalTokens = receipt.inputTokens + receipt.outputTokens;
   const optimizedTokens = receipt.optimizedTokens || receipt.optimizedImpact.totalTokens;
 
-  comparisonMode.textContent = receipt.projected ? "projected" : "actual";
+  comparisonMode.textContent = receipt.projected ? "projected" : "estimated";
   comparisonMode.className = `tiny-tag ${receipt.projected ? "warning" : ""}`;
   comparisonOriginalEnergy.textContent = formatEnergy(originalLikely);
   comparisonOptimizedEnergy.textContent = formatEnergy(optimizedLikely);
   comparisonSavedEnergy.textContent = `${formatEnergy(saved)} (${receipt.savings?.savedPercent ?? 0}%)`;
-  comparisonOriginalTokens.textContent = `${formatNumber(originalTokens)} ${receipt.projected ? "projected" : "actual"} tokens`;
+  comparisonOriginalTokens.textContent = `${formatNumber(originalTokens)} ${receipt.projected ? "projected" : "estimated"} tokens`;
   comparisonOptimizedTokens.textContent = `${formatNumber(optimizedTokens)} projected tokens`;
 }
 

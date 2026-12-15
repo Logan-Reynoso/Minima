@@ -36,6 +36,9 @@ test("keyless demo serves the original UI and completes review without provider 
   const preview = await chat("Explain all of machine learning to me in detail.", false);
   assert.equal(preview.mode, "preflight");
   assert.equal(preview.answerGenerated, false);
+  assert.ok(!preview.toolCallLog.some((entry) => entry.status === "live"));
+  assert.match(preview.toolCallLog.find((entry) => entry.name === "save_memory").output, /nothing written/);
   const reviewed = await chat(preview.optimizedPrompt, true);
+  assert.ok(!reviewed.toolCallLog.some((entry) => entry.status === "live"));
   assert.match(reviewed.answer, /Sample answer \(not AI-generated\)/);
 });

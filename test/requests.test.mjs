@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import fs from "node:fs/promises";
-import rawfs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { Readable } from "node:stream";
 
@@ -14,8 +13,15 @@ process.env.NVIDIA_API_URL = "https://example.invalid";
 http.createServer = (fn) => { handler = fn; return {listen(){}}; };
 fs.mkdir = async () => {};
 fs.readFile = async () => persisted;
-fs.writeFile = async (_, data) => { persisted = data; };
-rawfs.existsSync = () => true;
+const temporaries = new Map();
+let failRename = false;
+fs.writeFile = async (file, data) => { temporaries.set(file, data); };
+fs.rename = async (file) => {
+  if (failRename) { failRename = false; throw new Error("Mock disk rename failure"); }
+  persisted = temporaries.get(file);
+  temporaries.delete(file);
+};
+fs.unlink = async (file) => { temporaries.delete(file); };
 syncBuiltinESMExports();
 globalThis.fetch = async (_, options) => {
   calls++;
@@ -81,3 +87,15 @@ for (const [body, status] of [
   assert.equal(result.status, status);
   assert.equal(calls, 0);
 }
+
+
+const before = JSON.parse(persisted);
+failRename = true;
+assert.equal((await request(broad)).status, 500);
+assert.deepEqual(JSON.parse(persisted), before);
+assert.equal(temporaries.size, 0);
+const overlapping = await Promise.all(Array.from({ length: 24 }, () => request(broad)));
+overlapping.forEach(({ status }) => assert.equal(status, 200));
+assert.equal(JSON.parse(persisted).totalPrompts, before.totalPrompts + 24);
+assert.equal(JSON.parse(persisted).sessions, before.sessions + 24);
+assert.equal(temporaries.size, 0);
