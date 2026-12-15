@@ -4,6 +4,7 @@ const applyOptimizedButton = document.querySelector("#applyOptimizedButton");
 const answerOutput = document.querySelector("#answerOutput");
 const agentTimeline = document.querySelector("#agentTimeline");
 const memoryText = document.querySelector("#memoryText");
+const offline = document.body.hasAttribute("data-demo");
 const modelStatus = document.querySelector("#modelStatus");
 const wasteTag = document.querySelector("#wasteTag");
 const failureBadge = document.querySelector("#failureBadge");
@@ -202,8 +203,8 @@ function renderTimeline(trace = []) {
         <div class="timeline-item ${item.status === "warn" ? "warn" : ""}">
           <div class="timeline-dot"></div>
           <div>
-            <div class="timeline-title">${item.label}</div>
-            <div class="timeline-detail">${item.detail}</div>
+            <div class="timeline-title">${escapeHtml(item.label)}</div>
+            <div class="timeline-detail">${escapeHtml(item.detail)}</div>
           </div>
         </div>
       `,
@@ -303,12 +304,12 @@ function renderPolicyLog(log = []) {
   policyLog.innerHTML = log
     .map(
       (item) => `
-        <div class="policy-item ${item.result}">
+        <div class="policy-item ${escapeHtml(item.result)}">
           <div class="policy-rule">
-            <span>${item.rule}</span>
-            <span class="policy-result">${item.result}</span>
+            <span>${escapeHtml(item.rule)}</span>
+            <span class="policy-result">${escapeHtml(item.result)}</span>
           </div>
-          <div class="policy-detail">${item.detail}</div>
+          <div class="policy-detail">${escapeHtml(item.detail)}</div>
         </div>
       `,
     )
@@ -324,13 +325,13 @@ function renderToolCallLog(log = []) {
   toolCallLog.innerHTML = log
     .map(
       (item) => `
-        <div class="tool-item ${item.status}">
+        <div class="tool-item ${escapeHtml(item.status)}">
           <div class="tool-rule">
-            <span>${item.name}</span>
-            <span class="tool-result">${item.status}</span>
+            <span>${escapeHtml(item.name)}</span>
+            <span class="tool-result">${escapeHtml(item.status)}</span>
           </div>
-          <div class="tool-io"><strong>in:</strong> ${item.input}</div>
-          <div class="tool-detail"><strong>out:</strong> ${item.output}</div>
+          <div class="tool-io"><strong>in:</strong> ${escapeHtml(item.input)}</div>
+          <div class="tool-detail"><strong>out:</strong> ${escapeHtml(item.output)}</div>
         </div>
       `,
     )
@@ -340,6 +341,12 @@ function renderToolCallLog(log = []) {
 function renderMemory(memory) {
   if (!memory) return;
   memoryText.textContent = `${memory.totalPrompts} prompts tracked. Pattern: ${memory.commonPattern}. Goal: ${memory.goal}.`;
+}
+
+if (offline) {
+  modelStatus.textContent = "Offline demo · no provider calls";
+  promptInput.value = "Explain all of machine learning to me in detail.";
+  promptInput.readOnly = true;
 }
 
 function setLoading(isLoading) {
@@ -355,7 +362,7 @@ async function runPrompt(prompt, { approved = false } = {}) {
   if (!prompt) return;
 
   setLoading(true);
-  setAnswerMarkdown(approved ? "Sending optimized prompt to Nemotron..." : "Analyzing prompt before spending answer tokens...");
+  setAnswerMarkdown(approved ? offline ? "Opening the sample answer..." : "Sending optimized prompt to Nemotron..." : "Analyzing prompt before spending answer tokens...");
   renderTimeline([
     { label: "Analyze Prompt", detail: "starting", status: "done" },
     { label: approved ? "Generate Answer" : "Pre-flight Receipt", detail: approved ? "waiting on model" : "checking waste first", status: "done" },
@@ -374,7 +381,7 @@ async function runPrompt(prompt, { approved = false } = {}) {
     if (!response.ok) throw new Error(data.error || "Agent failed.");
 
     setAnswerMarkdown(data.answer);
-    modelStatus.textContent = data.mode === "preflight"
+    modelStatus.textContent = data.demo ? "Offline demo · no provider calls" : data.mode === "preflight"
       ? data.usedNemotron ? "Nemotron pre-flight" : "rewrite recovered"
       : data.model;
     renderTimeline(data.trace);

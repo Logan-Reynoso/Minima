@@ -6,7 +6,13 @@ The dashboard shows projected token and energy impact, not measured savings. The
 
 [Hackathon demo](https://devpost.com/software/minima-j61cws) · [How the estimates work](docs/ESTIMATION_METHOD.md)
 
-## Try it locally
+## Try the offline walkthrough
+
+With Node.js 22 or newer, run `npm run demo` and open http://127.0.0.1:3000. Click **Run Agent**, then **Apply & Run**. The same review UI runs with labeled static samples; no key, external calls, or prompt storage. The sample answer is not generated.
+
+[Engineering case study](docs/CASE_STUDY.md)
+
+## Try it with NVIDIA locally
 
 Minima uses Node.js 22+, a plain JavaScript frontend, and NVIDIA Nemotron.
 
