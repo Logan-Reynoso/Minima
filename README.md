@@ -1,28 +1,33 @@
 # Minima
 
-I built Minima at the NVIDIA × ASUS NemoClaw Hackathon at UC Santa Cruz. It takes a broad AI prompt, suggests a more focused version, and lets you review it before generating a final answer. I wanted to see what would happen if we made the tradeoffs visible before hitting run.
+I built Minima at the NVIDIA × ASUS NemoClaw Hackathon to try one simple idea: show me the rewritten prompt before I ask for a full answer.
 
-The dashboard shows projected token and energy impact, not measured savings. The optimizer can make a model call before you approve the final answer. The receipt counts actual attempts for that request, including retries.
+## Try it without a key
 
-[Original hackathon submission (Devpost)](https://devpost.com/software/minima-j61cws) · [How the estimates work](docs/ESTIMATION_METHOD.md)
+From this repo, with Node 22 or newer:
 
-The original submission presents the hackathon snapshot and an early projected scenario. It does not establish measured savings or current hosting.
+~~~sh
+npm run demo
+~~~
 
-## Try the offline walkthrough
+Open http://127.0.0.1:3000. Click **Run Agent**, compare the original and proposed prompts, then click **Apply & Run**. The offline walkthrough uses labeled samples. It doesn't call NVIDIA or save your prompt.
 
-With Node.js 22 or newer, run `npm run demo` and open http://127.0.0.1:3000. Click **Run Agent**, then **Apply & Run**. The same review UI runs with labeled static samples; no key, external calls, or prompt storage. The sample answer is not generated.
+## What I was testing
 
-[Engineering case study](docs/CASE_STUDY.md)
+Could you make the tradeoff visible before hitting Run? The dashboard shows **estimated** token and energy impact, not measured savings. In live mode, the optimizer can call a model before you approve the final answer. The receipt counts attempts for that request, including retries.
 
-## Try it with NVIDIA locally
+[Hackathon submission](https://devpost.com/software/minima-j61cws) · [How the estimates work](docs/ESTIMATION_METHOD.md) · [Engineering notes](docs/CASE_STUDY.md)
 
-Minima uses Node.js 22+, a plain JavaScript frontend, and NVIDIA Nemotron.
+## Run tests or try live mode
 
-```sh
+~~~sh
 npm test
-cp .env.example .env
-# Add your NVIDIA_API_KEY to .env, then:
-node --env-file=.env server.mjs
-```
+~~~
 
-Open http://localhost:3000. [GitHub Actions](https://github.com/Logan-Reynoso/Minima/actions) runs the same keyless tests, with mocked NVIDIA requests and a loopback-only demo check. Minima stores aggregate usage locally, not raw prompt history. Keep this prototype local; it doesn't have authentication or request quotas for a public deployment.
+The tests mock the NVIDIA calls and check the offline flow on loopback. To try live mode, copy .env.example to .env, set NVIDIA_API_KEY locally, and run:
+
+~~~sh
+node --env-file=.env server.mjs
+~~~
+
+Live mode can listen beyond loopback. Run it only on a trusted machine and network; the prototype has no auth or quotas. The old hackathon deployment isn't a current hosted demo.
